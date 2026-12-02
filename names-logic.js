@@ -8,8 +8,25 @@ export const MIN_SEX_SHARE = 0.05;
 export const SEX_WORD = { F: 'girls', M: 'boys' };
 
 // Shards are keyed by the first two letters; SSA names are A–Z only, at least 2 long.
-export const shardKey = (name) => String(name).slice(0, 2).toLowerCase();
-export const cleanName = (s) => String(s ?? '').replace(/[^A-Za-z]/g, '');
+export const shardKey = (name) => cleanName(name).slice(0, 2).toLowerCase();
+// The SSA spells every name without accents (Zoë is filed as Zoe, José as Jose), so a
+// typed accent is folded to its letter before anything that is not A–Z is dropped:
+// dropping it instead made Zoë "Zo" (411 babies, not 163,853) and Renée "Rene".
+const LIGATURES = { 'æ': 'ae', 'Æ': 'Ae', 'œ': 'oe', 'Œ': 'Oe', 'ß': 'ss', 'ø': 'o', 'Ø': 'O',
+  'ł': 'l', 'Ł': 'L', 'đ': 'd', 'Đ': 'D', 'ð': 'd', 'Ð': 'D', 'þ': 'th', 'Þ': 'Th' };
+// NFD splits ë into e + a combining mark, which the A–Z filter then drops; the letters NFD
+// leaves whole (ø, æ, ł) go by the table.
+export const cleanName = (s) => String(s ?? '').normalize('NFD')
+  .replace(/[æÆœŒßøØłŁđĐðÐþÞ]/g, (c) => LIGATURES[c]).replace(/[^A-Za-z]/g, '');
+// "Zoë, Liam" -> 'SSA spells names without accents: Zoë is counted as Zoe.' ('' if none).
+export function accentNote(q) {
+  const pairs = [];
+  for (const part of String(q ?? '').split(/[,;\n]/)) {
+    const raw = part.replace(/[^\p{L}\p{M}]/gu, '').normalize('NFC'), n = cleanName(part);
+    if (n.length >= 2 && raw !== n) pairs.push(`${raw} is counted as ${n}`);
+  }
+  return pairs.length ? `SSA spells names without accents: ${pairs.slice(0, MAX_SERIES).join(', ')}.` : '';
+}
 
 // "olivia, Liam ,, liam" -> ['olivia', 'Liam'] (deduplicated without case, at most 4).
 export function parseNames(q) {

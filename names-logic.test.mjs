@@ -14,6 +14,17 @@ eq('at most four names', L.parseNames('aa,bb,cc,dd,ee'), ['aa', 'bb', 'cc', 'dd'
 eq('one letter is not a name', L.parseNames('a, Bo'), ['Bo']);
 eq('non-letters drop out', L.parseNames("O'Neil, Mary-Jo"), ['ONeil', 'MaryJo']);
 eq('shard key', [L.shardKey('Olivia'), L.shardKey('OLIVER')], ['ol', 'ol']);
+// The SSA files spell names without accents, so a typed accent folds to its letter: dropping
+// it made Zoë "Zo" and Renée "Rene", real but different names, and charted them confidently.
+eq('accents fold to their letter', L.parseNames('Zoë, Renée, José, SOFÍA, Chloé, Iñaki'), ['Zoe', 'Renee', 'Jose', 'SOFIA']);
+eq('the four after the first four still fold', L.parseNames('Chloé, Iñaki, André, Inés'), ['Chloe', 'Inaki', 'Andre', 'Ines']);
+eq('a decomposed accent (NFD, as some keyboards send) folds too', L.cleanName('Zoe\u0308'), 'Zoe');
+eq('letters with no combining mark fold by table', L.parseNames('Bjørn, Æsa, Łukasz'), ['Bjorn', 'Aesa', 'Lukasz']);
+eq('shard key of an accented first letter', [L.shardKey('Élise'), L.shardKey('Øyvind')], ['el', 'oy']);
+eq('the page says what it folded', L.accentNote('Zoë, Liam, Renée'), 'SSA spells names without accents: Zoë is counted as Zoe, Renée is counted as Renee.');
+eq('a decomposed accent is named composed', L.accentNote('Zoe\u0308'), 'SSA spells names without accents: Zoë is counted as Zoe.');
+eq('no note for plain names, hyphens or apostrophes', [L.accentNote("Liam, Mary-Jo, O'Neil"), L.accentNote(''), L.accentNote(null)], ['', '', '']);
+eq('no note for a one-letter part', L.accentNote('É, Liam'), '');
 
 // --- a made-up shard -------------------------------------------------------------------
 const shard = {
@@ -26,6 +37,7 @@ eq('lookup is case-insensitive and returns the shard spelling', [L.lookup(shard,
 eq('lookup of an absent name is null', L.lookup(shard, 'Jordana'), null);
 eq('prefix matches, most babies first', L.prefixMatches(shard, 'jor'), ['Jordan', 'Jordyn']);
 eq('one letter matches nothing', L.prefixMatches(shard, 'j'), []);
+eq('suggestions match an accented prefix once cleaned', L.prefixMatches(shard, L.cleanName('José')), ['Jose']);
 const meta = { y0: 1988, y1: 1993, tot: { F: [1000, 1000, 1000, 1000, 1000, 2000], M: [1000, 1000, 1000, 1000, 1000, 1000] } };
 eq('yearly spreads a packed record over the range, zero outside it', L.yearly(shard.Jordan.F, 1988, 1993), [0, 0, 10, 20, 30, 0]);
 eq('yearly clips a record that starts before the range', L.yearly([1980, 1, 2, 3], 1981, 1983), [2, 3, 0]);
@@ -362,6 +374,9 @@ eq('covers 1880 to 2025', [M.y0, M.y1], [1880, 2025]);
 }
 // Facts read off the SSA's own yob files (unzip -p data/names.zip yob1990.txt | grep ...).
 eq('Matthew, boys, 1990: 44,826', L.yearly(get('Matthew').M, M.y0, M.y1)[1990 - M.y0], 44826);
+// Off the yob files (both sexes, 1880-2025): Zoe 163,853 (Zo is 411), Renee 187,513, Jose 596,732.
+eq('typed with accents, the shipped data finds the SSA name',
+  ['Zoë', 'Renée', 'José'].map((n) => L.totalOf(get(L.parseNames(n)[0]))), [163853, 187513, 596732]);
 eq('Olivia, girls, 2025: 13,544', L.yearly(get('Olivia').F, M.y0, M.y1)[2025 - M.y0], 13544);
 eq('the 2025 #1s', [M.top.F[0], M.top.M[0], get('Olivia').rF[0], get('Liam').rM[0]], ['Olivia', 'Liam', 1, 1]);
 eq('Mary was #1 for girls in 1880 (its best rank, first reached then)', get('Mary').rF.slice(1), [1, 1880]);
