@@ -321,6 +321,27 @@ export function fmtRatio(r) {
 // A name's line in country `key` for one sex, or null if under meta[key].floor babies of
 // that sex since meta[key].y0. counts/rate run over the US years y0..y1, null outside the
 // country's years, so both lines share one x axis and the other starts late, not at zero.
+// What the chart says about the lines a comparison did NOT draw. Pressing "Compare France"
+// for Jaxon and Nevaeh drew no dashed line and the caption said nothing, so the button read as
+// broken; the reason sat in each card's collapsed "Abroad" section. s.ab[cmp] is null when the
+// file has too few babies of that name and sex, undefined when its counts failed to load.
+export function noLineNote(series, cmp, meta, src = {}) {
+  if (!cmp) return '';
+  const list = (xs) => xs.map(seriesLabel).join(', ');
+  const none = series.filter((s) => s.ab[cmp] === null);
+  const lost = series.filter((s) => s.ab[cmp] === undefined && (cmp !== 'sp' || s.spTried));
+  const out = [];
+  if (cmp === 'sp') {
+    if (none.length) out.push(`No dashed line for ${list(none)}: no similar spelling of the same sex.`);
+    if (lost.length) out.push(`Could not load the similar spellings of ${list(lost)}.`);
+    return out.join(' ');
+  }
+  const F = meta[cmp];
+  if (!F) return '';
+  if (none.length) out.push(`No ${src.name || cmp} line for ${list(none)}: fewer than ${fmtInt(F.floor)} babies of the same sex since ${F.y0}${src.src ? `, as ${src.src} lists them` : ''}.`);
+  if (lost.length) out.push(`Could not load the ${src.src || cmp} counts for ${list(lost)}.`);
+  return out.join(' ');
+}
 export const frFor = (rec, sex, meta) => abroadFor(rec, sex, meta, 'fr');
 export function abroadFor(rec, sex, meta, key) {
   const F = meta[key];

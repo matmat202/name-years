@@ -1,6 +1,6 @@
 import {
   MAX_SERIES, shardKey, parseNames, lookup, prefixMatches, totalOf, seriesFor, seriesLabel, chartLabel,
-  peak, medianYear, living, fmtAbout, niceTicks, fmtInt, fmtRate, rankLabel, stackLabels, tipSpot, encodeState, decodeState, yearIn, topOfYear, SEX_WORD, abroadFor, spellNote, otherSpellings, together, COUNTRIES,
+  peak, medianYear, living, fmtAbout, niceTicks, fmtInt, fmtRate, rankLabel, stackLabels, tipSpot, encodeState, decodeState, yearIn, topOfYear, SEX_WORD, abroadFor, noLineNote, spellNote, otherSpellings, together, COUNTRIES,
   TILES, STATE_NAMES, BAND_LABELS, WITHHELD_MAX, whereRows, tileBand, extremes, fmtRatio,
 } from './names-logic.js';
 
@@ -227,6 +227,7 @@ function draw() {
       + (!frLines().length ? '' : state.cmp === 'sp'
         ? ` Dashed: each name with the similar spellings its card lists added in (the SSA counts each spelling apart).`
         : ` Dashed: ${C().name}, from ${META[state.cmp].y0}, ${state.unit === 'n' ? 'babies there' : `per 1,000 babies of the same sex in ${C().src}'s count`}.`)
+      + (state.cmp ? (' ' + noLineNote(current, state.cmp, META, C())).trimEnd() : '')
       + ' Hover or tap the chart for a year.'
     : '';
   drawFacts();

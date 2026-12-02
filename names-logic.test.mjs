@@ -82,6 +82,30 @@ eq('any other f is off', L.decodeState('?n=James&f=yes').cmp, '');
   eq('spellNote lists accents', L.spellNote('Leo', ['Léo', 'Leo']), 'Léo, Leo');
   eq('spellNote shows a hyphen', L.spellNote('Jeanpierre', ['Jean-Pierre']), 'Jean-Pierre');
 }
+
+// --- noLineNote: the caption names the lines a comparison could not draw ------------------
+{
+  const nm = { fr: { y0: 1900, floor: 100 }, ew: { y0: 1996, floor: 100 } };
+  const FR = { name: 'France', src: 'Insee' };
+  const s = (name, sex, ab, extra = {}) => ({ name, sex, ab, ...extra });
+  const line = { counts: [1], rate: [1] };
+  eq('noLineNote: no comparison, no note', L.noLineNote([s('Jaxon', 'M', { fr: null })], '', nm, FR), '');
+  eq('noLineNote: every line drawn, no note', L.noLineNote([s('James', 'M', { fr: line })], 'fr', nm, FR), '');
+  eq('noLineNote: names the missing ones, with floor, start year and source',
+    L.noLineNote([s('Jaxon', 'M', { fr: null }), s('James', 'M', { fr: line }), s('Nevaeh', 'F', { fr: null })], 'fr', nm, FR),
+    'No France line for Jaxon, Nevaeh: fewer than 100 babies of the same sex since 1900, as Insee lists them.');
+  eq('noLineNote: a two-sex name says which sex has no line',
+    L.noLineNote([s('Jordan', 'M', { ew: line }, { both: true }), s('Jordan', 'F', { ew: null }, { both: true })], 'ew', nm, { name: 'England and Wales', src: 'ONS' }),
+    'No England and Wales line for Jordan (girls): fewer than 100 babies of the same sex since 1996, as ONS lists them.');
+  eq('noLineNote: a failed load is not "too few"',
+    L.noLineNote([s('Jaxon', 'M', { fr: undefined })], 'fr', nm, FR), 'Could not load the Insee counts for Jaxon.');
+  eq('noLineNote: spellings — none found',
+    L.noLineNote([s('Zzyzx', 'M', { sp: null }, { spTried: true })], 'sp', nm), 'No dashed line for Zzyzx: no similar spelling of the same sex.');
+  eq('noLineNote: spellings not yet fetched are not called failed',
+    L.noLineNote([s('Jaxon', 'M', {})], 'sp', nm), '');
+  eq('noLineNote: spellings fetch failed',
+    L.noLineNote([s('Jaxon', 'M', {}, { spTried: true })], 'sp', nm), 'Could not load the similar spellings of Jaxon.');
+}
 eq('unknown unit falls back', L.decodeState('?n=Al&u=evil').unit, 'rate');
 eq('a year rides in the URL as y=', L.encodeState({ names: ['Linda'], unit: 'rate', cmp: '', year: 1950 }), '?n=Linda&y=1950');
 eq('the year round-trips', L.decodeState('?n=Linda&y=1950').year, 1950);
@@ -455,6 +479,11 @@ ok('the biggest shard stays under 1 MB', Math.max(...files.map((f) => readFileSy
   eq('Marie, girls, France 1900: 48,695', fyear('Marie', 'F', 1900), 48695);
   eq('Leo, boys, France 2025: LÉO 3,420 + LEO 170', fyear('Leo', 'M', 2025), 3590);
   eq('Leo lists both spellings, most first', fget('Leo').sM, ['Léo', 'Leo']);
+  // The live page's own case: Jaxon and Nevaeh have no French line, and the caption must say so.
+  const live = [['Jaxon', 'M'], ['Nevaeh', 'F'], ['James', 'M']].map(([name, sex]) => ({ name, sex, ab: { fr: L.abroadFor(fget(name) || {}, sex, M, 'fr') } }));
+  eq('Jaxon and Nevaeh: no French line in the shipped shards, James has one', live.map((x) => x.ab.fr === null), [true, true, false]);
+  eq('the caption names exactly Jaxon and Nevaeh', L.noLineNote(live, 'fr', M, { name: 'France', src: 'Insee' }),
+    'No France line for Jaxon, Nevaeh: fewer than 100 babies of the same sex since 1900, as Insee lists them.');
   eq('French girls in the file, 1950: 430,345', F.tot.F[1950 - F.y0], 430345);
   // The point of the feature: on the shipped data, James peaks in France 70+ years after the US.
   const us = L.seriesFor('James', get('James'), M)[0];
