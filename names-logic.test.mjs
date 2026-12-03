@@ -1,8 +1,9 @@
 // node site/names-logic.test.mjs — the page's pure logic, plus the shipped data checked
 // against facts read straight out of the SSA file. Exit 1 on any failure.
+//   test/plant.sh   # mutates a copy of the logic; each mutant must FAIL this suite
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import * as L from './names-logic.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const L = await import(process.env.LOGIC ? pathToFileURL(process.env.LOGIC).href : './names-logic.js');
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { if (cond) pass++; else { fail++; console.log(`FAIL ${name} ${extra}`); } };
