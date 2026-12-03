@@ -14,6 +14,38 @@ eq('at most four names', L.parseNames('aa,bb,cc,dd,ee'), ['aa', 'bb', 'cc', 'dd'
 eq('one letter is not a name', L.parseNames('a, Bo'), ['Bo']);
 eq('non-letters drop out', L.parseNames("O'Neil, Mary-Jo"), ['ONeil', 'MaryJo']);
 eq('shard key', [L.shardKey('Olivia'), L.shardKey('OLIVER')], ['ol', 'ol']);
+// A bracketed aside is not part of the name: "Zoë (my daughter)" charted "Zoemydaughter"
+// and reported it missing, because the A-Z filter glued the aside on.
+eq('a bracketed aside is dropped, not glued on', L.parseNames('Zo\u00eb (my daughter)'), ['Zoe']);
+eq('square and curly asides go too', L.parseNames('Zoe [nickname], Liam {jr}'), ['Zoe', 'Liam']);
+eq('an unclosed bracket takes the rest of its part', L.parseNames('Zoe (my'), ['Zoe']);
+eq('a part that is only an aside is no name', L.parseNames('(hello)'), []);
+eq('the aside goes before the accent note too', L.accentNote('Zo\u00eb (my daughter)'),
+  'SSA spells names without accents: Zo\u00eb is counted as Zoe.');
+eq('an aside around nothing still leaves the letters round it', L.cleanName('a{b}c'), 'ac');
+// Input the SSA could never hold used to vanish with no word said.
+eq('a name with no A-Z letter says so', L.spellingNote('\u674e'),
+  '\u201c\u674e\u201d: the SSA lists names in A\u2013Z letters only.');
+eq('an emoji says the same', L.spellingNote('\ud83d\ude00'),
+  '\u201c\ud83d\ude00\u201d: the SSA lists names in A\u2013Z letters only.');
+eq('one bad part among good ones is still named', L.spellingNote('Liam, \u674e'),
+  '\u201c\u674e\u201d: the SSA lists names in A\u2013Z letters only.');
+eq('several bad parts are listed together', L.spellingNote('\u674e, \u738b'),
+  '\u201c\u674e\u201d, \u201c\u738b\u201d: the SSA lists names in A\u2013Z letters only.');
+// Two letters is the shortest name the SSA shard key can hold, so the complaint starts at
+// one: '< 2' read as '<= 2' or '< 3' would call Bo and Al too short, and both survived.
+eq('two letters is long enough to say nothing about',
+  [L.spellingNote('Bo'), L.spellingNote('Jo, Al'), L.spellingNote('B\u00f6')], ['', '', '']);
+eq('a one-letter part gets its own reason', L.spellingNote('J, Liam'),
+  '\u201cJ\u201d: a name needs at least two letters.');
+eq('both reasons can appear at once', L.spellingNote('\u674e, J'),
+  '\u201c\u674e\u201d: the SSA lists names in A\u2013Z letters only. \u201cJ\u201d: a name needs at least two letters.');
+eq('at most four parts are named', L.spellingNote('\u674e,\u738b,\u5f20,\u5218,\u9648'),
+  '\u201c\u674e\u201d, \u201c\u738b\u201d, \u201c\u5f20\u201d, \u201c\u5218\u201d: the SSA lists names in A\u2013Z letters only.');
+eq('nothing to complain about stays silent',
+  [L.spellingNote('Liam, Zo\u00eb'), L.spellingNote(''), L.spellingNote(null), L.spellingNote('  '),
+   L.spellingNote('(hello)'), L.spellingNote("O'Neil, Mary-Jo")], ['', '', '', '', '', '']);
+
 // The SSA files spell names without accents, so a typed accent folds to its letter: dropping
 // it made Zoë "Zo" and Renée "Rene", real but different names, and charted them confidently.
 eq('accents fold to their letter', L.parseNames('Zoë, Renée, José, SOFÍA, Chloé, Iñaki'), ['Zoe', 'Renee', 'Jose', 'SOFIA']);
@@ -25,6 +57,7 @@ eq('the page says what it folded', L.accentNote('Zoë, Liam, Renée'), 'SSA spel
 eq('a decomposed accent is named composed', L.accentNote('Zoe\u0308'), 'SSA spells names without accents: Zoë is counted as Zoe.');
 eq('no note for plain names, hyphens or apostrophes', [L.accentNote("Liam, Mary-Jo, O'Neil"), L.accentNote(''), L.accentNote(null)], ['', '', '']);
 eq('no note for a one-letter part', L.accentNote('É, Liam'), '');
+eq('a two-letter name gets its note (Bö is Bo)', L.accentNote('Bö'), 'SSA spells names without accents: Bö is counted as Bo.');
 
 // --- a made-up shard -------------------------------------------------------------------
 const shard = {

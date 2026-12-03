@@ -1,5 +1,5 @@
 import {
-  MAX_SERIES, shardKey, cleanName, accentNote, parseNames, lookup, prefixMatches, totalOf, seriesFor, seriesLabel, chartLabel,
+  MAX_SERIES, shardKey, cleanName, accentNote, spellingNote, parseNames, lookup, prefixMatches, totalOf, seriesFor, seriesLabel, chartLabel,
   peak, medianYear, living, fmtAbout, niceTicks, fmtInt, fmtRate, rankLabel, stackLabels, tipSpot, encodeState, decodeState, yearIn, topOfYear, SEX_WORD, abroadFor, noLineNote, spellNote, otherSpellings, together, COUNTRIES,
   TILES, STATE_NAMES, BAND_LABELS, WITHHELD_MAX, whereRows, tileBand, extremes, fmtRatio,
 } from './names-logic.js';
@@ -68,12 +68,12 @@ async function withSpellings(list) {
   }));
 }
 
-async function show(names, { push = true, note = '' } = {}) {
+async function show(names, { push = true, note = '', bad = '' } = {}) {
   const id = ++runId;
   state.names = names;
   $('q').value = names.join(', ');
   closeOpts();
-  if (!names.length) { current = []; draw(); setStatus('Type a name to chart it.'); return; }
+  if (!names.length) { current = []; draw(); setStatus(bad || 'Type a name to chart it.', !!bad); return; }
   let got;
   try {
     got = await Promise.all(names.map(async (n) => {
@@ -97,9 +97,10 @@ async function show(names, { push = true, note = '' } = {}) {
   if (push) history.replaceState(null, '', location.pathname + encodeState(state));
   if (state.cmp === 'sp') { await withSpellings(current); if (id !== runId) return; }
   const msgs = note ? [note] : [];
+  if (bad) msgs.push(bad);
   if (missing.length) msgs.push(`${missing.join(', ')}: never given to five or more US babies of either sex in a year.`);
   if (series.length > MAX_SERIES) msgs.push(`Showing the first ${MAX_SERIES} lines; a name used for both sexes takes two.`);
-  setStatus(msgs.join(' '), !!missing.length && !current.length);
+  setStatus(msgs.join(' '), (!!missing.length || !!bad) && !current.length);
   draw();
 }
 
@@ -576,7 +577,8 @@ async function main() {
     show(current.length >= MAX_SERIES ? [b.dataset.from, b.dataset.name] : [...state.names, b.dataset.name]);
     $('chart').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
-  $('form').addEventListener('submit', (e) => { e.preventDefault(); show(parseNames(q.value), { note: accentNote(q.value) }); });
+  $('form').addEventListener('submit', (e) => { e.preventDefault();
+    show(parseNames(q.value), { note: accentNote(q.value), bad: spellingNote(q.value) }); });
   let lastW = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; draw(); } });
   const s = decodeState(location.search);
@@ -585,7 +587,8 @@ async function main() {
   setCmp(s.cmp);
   for (const o of $('units').querySelectorAll('button')) o.setAttribute('aria-pressed', String(o.dataset.u === s.unit));
   await show(s.names.length ? s.names : [META.top.F[0], META.top.M[0]], { push: s.names.length > 0 || !!s.cmp || !!state.year,
-    note: accentNote(new URLSearchParams(location.search).get('n')) });
+    note: accentNote(new URLSearchParams(location.search).get('n')),
+    bad: spellingNote(new URLSearchParams(location.search).get('n')) });
 }
 
 main();

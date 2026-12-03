@@ -16,16 +16,38 @@ const LIGATURES = { 'æ': 'ae', 'Æ': 'Ae', 'œ': 'oe', 'Œ': 'Oe', 'ß': 'ss', 
   'ł': 'l', 'Ł': 'L', 'đ': 'd', 'Đ': 'D', 'ð': 'd', 'Ð': 'D', 'þ': 'th', 'Þ': 'Th' };
 // NFD splits ë into e + a combining mark, which the A–Z filter then drops; the letters NFD
 // leaves whole (ø, æ, ł) go by the table.
-export const cleanName = (s) => String(s ?? '').normalize('NFD')
+// An SSA name never holds a bracket, so "Zoë (my daughter)" is a name plus an aside: the
+// aside goes before the A-Z filter, which would otherwise glue it on as "Zoemydaughter".
+// An unclosed bracket takes the rest of its part with it ("Zoe (my" -> "Zoe").
+export const dropAside = (s) => String(s ?? '').replace(/[([{][^)\]}]*([)\]}]|$)/g, ' ');
+export const cleanName = (s) => dropAside(s).normalize('NFD')
   .replace(/[æÆœŒßøØłŁđĐðÐþÞ]/g, (c) => LIGATURES[c]).replace(/[^A-Za-z]/g, '');
 // "Zoë, Liam" -> 'SSA spells names without accents: Zoë is counted as Zoe.' ('' if none).
 export function accentNote(q) {
   const pairs = [];
   for (const part of String(q ?? '').split(/[,;\n]/)) {
-    const raw = part.replace(/[^\p{L}\p{M}]/gu, '').normalize('NFC'), n = cleanName(part);
+    const raw = dropAside(part).replace(/[^\p{L}\p{M}]/gu, '').normalize('NFC'), n = cleanName(part);
     if (n.length >= 2 && raw !== n) pairs.push(`${raw} is counted as ${n}`);
   }
   return pairs.length ? `SSA spells names without accents: ${pairs.slice(0, MAX_SERIES).join(', ')}.` : '';
+}
+
+// parseNames drops what it cannot use without a word, so 李 and 😀 (no A-Z letter at all)
+// and "J" (one letter, below the two a shard key needs) used to leave the page blank with
+// nothing but "Type a name to chart it." Say which part was dropped, and why.
+export function spellingNote(q) {
+  const bad = [], short = [];
+  for (const part of String(q ?? '').split(/[,;\n]/)) {
+    const p = dropAside(part).trim();
+    if (!p) continue; // an empty part, or one that was only an aside, is not a complaint
+    const n = cleanName(p);
+    if (!n.length) bad.push(`\u201c${p}\u201d`);
+    else if (n.length < 2) short.push(`\u201c${p}\u201d`);
+  }
+  const out = [];
+  if (bad.length) out.push(`${bad.slice(0, MAX_SERIES).join(', ')}: the SSA lists names in A\u2013Z letters only.`);
+  if (short.length) out.push(`${short.slice(0, MAX_SERIES).join(', ')}: a name needs at least two letters.`);
+  return out.join(' ');
 }
 
 // "olivia, Liam ,, liam" -> ['olivia', 'Liam'] (deduplicated without case, at most 4).
