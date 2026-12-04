@@ -50,18 +50,27 @@ export function spellingNote(q) {
   return out.join(' ');
 }
 
-// "olivia, Liam ,, liam" -> ['olivia', 'Liam'] (deduplicated without case, at most 4).
-export function parseNames(q) {
+// Every usable name typed, in order, deduplicated without case: no cap.
+function allNames(q) {
   const out = [], seen = new Set();
   for (const part of String(q ?? '').split(/[,;\n]/)) {
     const n = cleanName(part);
     if (n.length < 2 || seen.has(n.toLowerCase())) continue;
     seen.add(n.toLowerCase());
     out.push(n);
-    if (out.length === MAX_SERIES) break;
   }
   return out;
 }
+// "olivia, Liam ,, liam" -> ['olivia', 'Liam'] (deduplicated without case, at most 4).
+export const parseNames = (q) => allNames(q).slice(0, MAX_SERIES);
+// A fifth name used to vanish without a word: the chart drew four and the box was rewritten
+// to those four. "aa,bb,cc,dd,Ava" -> 'The chart holds four names; “Ava” was not charted.'
+export function overflowNote(q) {
+  const extra = allNames(q).slice(MAX_SERIES).map((n) => `\u201c${n}\u201d`);
+  if (!extra.length) return '';
+  return `The chart holds ${MAX_WORD[MAX_SERIES] ?? MAX_SERIES} names; ${extra.join(', ')} ${extra.length === 1 ? 'was' : 'were'} not charted.`;
+}
+const MAX_WORD = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
 
 // The shard's own spelling of a typed name ("OLIVIA" -> "Olivia"), or null.
 export function lookup(shard, typed) {

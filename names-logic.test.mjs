@@ -47,6 +47,17 @@ eq('nothing to complain about stays silent',
   [L.spellingNote('Liam, Zo\u00eb'), L.spellingNote(''), L.spellingNote(null), L.spellingNote('  '),
    L.spellingNote('(hello)'), L.spellingNote("O'Neil, Mary-Jo")], ['', '', '', '', '', '']);
 
+// A fifth name used to vanish: four were charted and the box was rewritten to those four.
+eq('a fifth name is named as not charted', L.overflowNote('Olivia, Liam, Emma, Noah, Ava'),
+  'The chart holds four names; \u201cAva\u201d was not charted.');
+eq('several extra names are listed, with a plural verb', L.overflowNote('aa,bb,cc,dd,ee,ff'),
+  'The chart holds four names; \u201cee\u201d, \u201cff\u201d were not charted.');
+eq('four names, or a fifth that is a duplicate or unusable, say nothing',
+  [L.overflowNote('aa,bb,cc,dd'), L.overflowNote('aa,bb,cc,dd,AA'), L.overflowNote('aa,bb,cc,dd,J'),
+   L.overflowNote('aa,bb,cc,dd,\u674e'), L.overflowNote(''), L.overflowNote(null)], ['', '', '', '', '', '']);
+eq('an unusable part does not take a slot, so the fifth usable one is the extra',
+  L.overflowNote('J, aa, aa, bb, cc, dd, Zo\u00eb'), 'The chart holds four names; \u201cZoe\u201d was not charted.');
+
 // The SSA files spell names without accents, so a typed accent folds to its letter: dropping
 // it made Zoë "Zo" and Renée "Rene", real but different names, and charted them confidently.
 eq('accents fold to their letter', L.parseNames('Zoë, Renée, José, SOFÍA, Chloé, Iñaki'), ['Zoe', 'Renee', 'Jose', 'SOFIA']);

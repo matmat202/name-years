@@ -1,5 +1,5 @@
 import {
-  MAX_SERIES, shardKey, cleanName, accentNote, spellingNote, parseNames, lookup, prefixMatches, totalOf, seriesFor, seriesLabel, chartLabel,
+  MAX_SERIES, shardKey, cleanName, accentNote, spellingNote, overflowNote, parseNames, lookup, prefixMatches, totalOf, seriesFor, seriesLabel, chartLabel,
   peak, medianYear, living, fmtAbout, niceTicks, fmtInt, fmtRate, rankLabel, stackLabels, tipSpot, encodeState, decodeState, yearIn, topOfYear, SEX_WORD, abroadFor, noLineNote, spellNote, otherSpellings, together, COUNTRIES,
   TILES, STATE_NAMES, BAND_LABELS, WITHHELD_MAX, whereRows, tileBand, extremes, fmtRatio,
 } from './names-logic.js';
@@ -68,7 +68,7 @@ async function withSpellings(list) {
   }));
 }
 
-async function show(names, { push = true, note = '', bad = '' } = {}) {
+async function show(names, { push = true, note = '', bad = '', over = '' } = {}) {
   const id = ++runId;
   state.names = names;
   $('q').value = names.join(', ');
@@ -98,6 +98,7 @@ async function show(names, { push = true, note = '', bad = '' } = {}) {
   if (state.cmp === 'sp') { await withSpellings(current); if (id !== runId) return; }
   const msgs = note ? [note] : [];
   if (bad) msgs.push(bad);
+  if (over) msgs.push(over);
   if (missing.length) msgs.push(`${missing.join(', ')}: never given to five or more US babies of either sex in a year.`);
   if (series.length > MAX_SERIES) msgs.push(`Showing the first ${MAX_SERIES} lines; a name used for both sexes takes two.`);
   setStatus(msgs.join(' '), (!!missing.length || !!bad) && !current.length);
@@ -578,17 +579,17 @@ async function main() {
     $('chart').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   $('form').addEventListener('submit', (e) => { e.preventDefault();
-    show(parseNames(q.value), { note: accentNote(q.value), bad: spellingNote(q.value) }); });
+    show(parseNames(q.value), { note: accentNote(q.value), bad: spellingNote(q.value), over: overflowNote(q.value) }); });
   let lastW = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; draw(); } });
   const s = decodeState(location.search);
+  const urlQ = (new URLSearchParams(location.search).get('n') || '').slice(0, 120); // decodeState's own cut
   setupYears(yearIn(s.year, META));
   state.unit = s.unit;
   setCmp(s.cmp);
   for (const o of $('units').querySelectorAll('button')) o.setAttribute('aria-pressed', String(o.dataset.u === s.unit));
   await show(s.names.length ? s.names : [META.top.F[0], META.top.M[0]], { push: s.names.length > 0 || !!s.cmp || !!state.year,
-    note: accentNote(new URLSearchParams(location.search).get('n')),
-    bad: spellingNote(new URLSearchParams(location.search).get('n')) });
+    note: accentNote(urlQ), bad: spellingNote(urlQ), over: overflowNote(urlQ) });
 }
 
 main();
