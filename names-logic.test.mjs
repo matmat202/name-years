@@ -407,6 +407,16 @@ eq('covers 1880 to 2025', [M.y0, M.y1], [1880, 2025]);
   ok('Catherine offers Katherine', sp('Catherine', 'F').includes('Katherine'));
   ok('Aiden offers Aidan and Ayden', ['Aidan', 'Ayden'].every((m) => sp('Aiden', 'M').includes(m)), sp('Aiden', 'M').join());
   ok('Sarah offers Sara', sp('Sarah', 'F').includes('Sara'));
+  // Mc- and Mac- are one prefix (2026-12-05): before, Mckenzie (64,779 girls) offered only Mckenzi,
+  // Mckenzy, Mckenzee, while Mackenzie (141,274) and Makenzie (45,023) were a separate group.
+  eq('Mckenzie offers Mackenzie first, 141,274 girls since 1880', get('Mckenzie').vF[0], ['Mackenzie', 141274]);
+  ok('Mackenzie offers Mckenzie', sp('Mackenzie', 'F').includes('Mckenzie'), sp('Mackenzie', 'F').join());
+  ok('Mckenna offers Makenna', sp('Mckenna', 'F').includes('Makenna'), sp('Mckenna', 'F').join());
+  ok('Mckayla offers Makayla', sp('Mckayla', 'F').includes('Makayla'), sp('Mckayla', 'F').join());
+  ok('Mcdonald offers Macdonald', sp('Mcdonald', 'M').includes('Macdonald'), sp('Mcdonald', 'M').join());
+  ok('Mkenzie (no vowel) keeps a list', sp('Mkenzie', 'F').includes('Mckenzie'), sp('Mkenzie', 'F').join());
+  // ...but only as a prefix: a Mc- that is not one, and an inner -mc-, are left alone
+  ok('Michael (Mi-, not a Mc- prefix) gains no Mac- spelling', !sp('Michael', 'M').some((m) => /^Ma?c/.test(m)), sp('Michael', 'M').join());
   // the key is conservative on purpose: these are different names, not spellings of one
   for (const [a, b, sex] of [['John', 'Jan', 'M'], ['Mary', 'Marie', 'F'], ['Maria', 'Mariah', 'F'], ['Joan', 'Joann', 'F'], ['Kaylee', 'Kayle', 'F'], ['Dan', 'Don', 'M'], ['Ian', 'Yan', 'M'],
     // build.py LONG_VOWEL: one consonant before the -ey says a different vowel
