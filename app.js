@@ -123,7 +123,7 @@ function showNear(offers, got = []) {
   p.replaceChildren();
   p.hidden = !offers.length;
   for (const [typed, ns] of offers) {
-    p.append(`Did you mean${got.filter((g) => !g.rec).length > 1 ? ` (for \u201c${typed}\u201d)` : ''}`);
+    p.append(`Did you mean${got.filter((g) => !g.rec).length > 1 ? ` (for \u201c${typed}\u201d)` : ''}:`);
     for (const n of ns) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -132,7 +132,6 @@ function showNear(offers, got = []) {
       p.append(b);
     }
   }
-  if (offers.length) p.append('?');
 }
 
 const vals = (s) => (state.unit === 'n' ? s.counts : s.rate);
