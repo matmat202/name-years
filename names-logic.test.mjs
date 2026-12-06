@@ -829,5 +829,42 @@ eq('yearIn rejects a non-integer year', [L.yearIn(1990.5, MM), L.yearIn(NaN, MM)
   eq('Kaitlyn with her spellings in 2000, off the raw file', [t.names, t.counts[2000 - M.y0]], [['Caitlin', 'Kaitlin', 'Caitlyn', 'Kaytlin'], 18019]);
 }
 
+// nearNames: "did you mean" for a name the SSA never had (2026-12-06)
+{
+  const r = (n) => ({ F: [1880, n] });
+  eq('a swap, a drop and a double are one edit', ['Jonh', 'Jhn', 'Johnn'].map((t) => L.editDistance(t.toLowerCase(), 'john')), [1, 1, 1]);
+  eq('two swaps are two edits, not four', L.editDistance('ojnh', 'john'), 2);
+  eq('distance to itself and to nothing', [L.editDistance('ava', 'ava'), L.editDistance('', 'ava'), L.editDistance('ava', '')], [0, 3, 3]);
+  eq('a substitution is one edit', L.editDistance('mary', 'mara'), 1);
+  const jo = { John: r(5e6), Jon: r(3e5), Joan: r(4e5), Jonah: r(2e5), Jonhy: r(999), Joni: r(9e5) };
+  eq('nearest first, then most babies; a typo is not offered itself', L.nearNames('Jonh', [jo]), ['John', 'Joni', 'Jon']);
+  eq('one edit outranks two, however many babies the two has', L.nearNames('Jonha', [jo]), ['Jonah', 'John', 'Joni']);
+  eq('a name already in the file is not offered as itself', L.nearNames('John', [jo]).includes('John'), false);
+  eq('the limit is obeyed', L.nearNames('Jonh', [jo], 1), ['John']);
+  eq('a name under NEAR_MIN is never offered', L.nearNames('Jonhy', [jo, { Jonhy: r(L.NEAR_MIN - 1) }]).includes('Jonhy'), false);
+  eq('a name at NEAR_MIN is offered', L.nearNames('Jonhx', [{ Jonhy: r(L.NEAR_MIN) }]), ['Jonhy']);
+  eq('four letters reach one edit only', L.nearNames('Jxnx', [jo]), []);
+  eq('five letters reach two', L.nearNames('Jxnah', [jo]), ['Jonah']);
+  eq('five letters stop at two', L.nearNames('Jxnxx', [jo]), []);
+  eq('a name in two shards is offered once, and a missing shard is skipped', L.nearNames('Jonh', [jo, null, jo], 9), ['John', 'Joni', 'Jon', 'Jonah']);
+  eq('accents and case are folded first', L.nearNames('JÓNH', [jo], 1), ['John']);
+  eq('one letter offers nothing', L.nearNames('J', [jo]), []);
+  eq('tied totals and distance fall back to A-Z', L.nearNames('Abx', [{ Abz: r(5000), Aby: r(5000), Abw: r(5000) }]), ['Abw', 'Aby', 'Abz']);
+  eq('shards a first-letters typo could hide in', L.nearShardKeys('Jhon'), ['jh', 'hj', 'jo', 'ho']);
+  eq('repeats are fetched once', L.nearShardKeys('Emmma'), ['em', 'me', 'mm']);
+  eq('two letters give two shards', L.nearShardKeys('Ab'), ['ab', 'ba']);
+  eq('one letter gives none', L.nearShardKeys('A'), []);
+  eq('the shards are keyed on the cleaned name', L.nearShardKeys('Éva (mine)'), ['ev', 've', 'ea', 'va']);
+  // off the shipped shards: typos the SSA never had, and the name they meant
+  const here2 = fileURLToPath(new URL('.', import.meta.url));
+  const load = (k) => (existsSync(`${here2}data/n/${k}.json`) ? JSON.parse(readFileSync(`${here2}data/n/${k}.json`)) : null);
+  const near = (t) => L.nearNames(t, L.nearShardKeys(t).map(load));
+  for (const [t, want] of [['Alexnder', 'Alexander'], ['Emmma', 'Emma'], ['Mahtew', 'Mathew']]) {
+    ok(`${t} is not in the SSA file`, !L.lookup(load(L.shardKey(t)), t));
+    ok(`${t} offers ${want}`, near(t).includes(want), JSON.stringify(near(t)));
+  }
+  eq('nonsense offers nothing', near('Qwzx'), []);
+}
+
 console.log(`${fail ? 'FAILED' : 'ok'}: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

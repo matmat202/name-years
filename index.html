@@ -49,6 +49,9 @@ label.v{position:absolute;left:-9999px}
 .status{font-size:13px;color:var(--ink-2);min-height:1.3em;margin:0}
 .status.err{color:var(--ink)}
 .status:empty{display:none}
+.near{font-size:13px;color:var(--ink-2);margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.near[hidden]{display:none}
+.near button{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);cursor:pointer}
 .units{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
 .units button{font:inherit;font-size:13px;padding:6px 12px;border:0;background:none;color:var(--ink-2);cursor:pointer}
 .units button[aria-pressed="true"]{background:var(--accent);color:var(--card);font-weight:600}
@@ -145,6 +148,7 @@ input,select,textarea{font-size:16px!important}
 
   <div class="row">
     <p class="status" id="status" aria-live="polite"></p>
+    <p class="near" id="near" aria-live="polite" hidden></p>
     <div class="ctl">
     <div class="units" id="units" role="group" aria-label="Chart units">
       <button type="button" data-u="rate" aria-pressed="true">Per 1,000 babies</button>
@@ -158,7 +162,7 @@ input,select,textarea{font-size:16px!important}
     </div>
   </div>
 
-  <section class="card" aria-label="Chart">
+  <section class="card" id="chartCard" aria-label="Chart">
     <div id="chart"></div>
     <p class="yl" id="yl"></p>
   </section>

@@ -93,6 +93,59 @@ export function prefixMatches(shard, typed, k = 8) {
     .slice(0, k).map((x) => x[0]);
 }
 
+// A name the SSA never had is most often a typo of one it did ("Jonh", "Micheal" is real,
+// "Elizbeth" is not). The shards it could be hiding in: a typo in the first two letters
+// moves a name to another shard, so besides its own, look where swapping the first two
+// letters (Ohn), swapping the second and third or dropping the second (Jhon -> Jo..., Jnoh)
+// or dropping the first (Ljohn) would put it. Keys only; the caller fetches them.
+export function nearShardKeys(typed) {
+  const s = cleanName(typed).toLowerCase();
+  if (s.length < 2) return [];
+  const keys = [s.slice(0, 2), s[1] + s[0]];
+  if (s.length > 2) keys.push(s[0] + s[2], s[1] + s[2]);
+  return [...new Set(keys)].filter((k) => /^[a-z]{2}$/.test(k));
+}
+
+// Edit distance with adjacent swaps counting one (Damerau, optimal string alignment).
+export function editDistance(a, b) {
+  const m = a.length, n = b.length;
+  const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const c = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[m][n];
+}
+
+// Up to k real names one or two edits from a typed one, nearest first and then most babies.
+// Two edits only from five letters up: at four, two edits rewrite half the name. A name
+// must have NEAR_MIN babies since 1880, so a 5-baby oddity one letter away does not crowd
+// out the name meant.
+export const NEAR_MIN = 1000;
+export function nearNames(typed, shards, k = 3) {
+  const s = cleanName(typed).toLowerCase();
+  if (s.length < 2) return [];
+  const max = s.length >= 5 ? 2 : 1;
+  const seen = new Map();
+  for (const sh of shards) {
+    if (!sh) continue;
+    for (const n of Object.keys(sh)) {
+      const lo = n.toLowerCase();
+      if (seen.has(n) || Math.abs(lo.length - s.length) > max) continue;
+      const t = totalOf(sh[n]);
+      if (t < NEAR_MIN) continue;
+      const dist = editDistance(s, lo);
+      if (dist >= 1 && dist <= max) seen.set(n, [n, dist, t]);
+    }
+  }
+  return [...seen.values()].sort((a, b) => a[1] - b[1] || b[2] - a[2] || (a[0] < b[0] ? -1 : 1))
+    .slice(0, k).map((x) => x[0]);
+}
+
 // [start, c, c, ...] -> one count per year y0..y1, zero where the SSA lists nothing
 // (fewer than 5 babies that year).
 export function yearly(packed, y0, y1) {

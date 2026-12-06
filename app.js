@@ -1,5 +1,5 @@
 import {
-  MAX_SERIES, shardKey, cleanName, accentNote, spellingNote, overflowNote, parseNames, lookup, prefixMatches, totalOf, seriesFor, seriesLabel, chartLabel,
+  MAX_SERIES, shardKey, cleanName, accentNote, spellingNote, overflowNote, parseNames, lookup, prefixMatches, nearShardKeys, nearNames, totalOf, seriesFor, seriesLabel, chartLabel,
   peak, medianYear, living, fmtAbout, niceTicks, fmtInt, fmtRate, rankLabel, stackLabels, tipSpot, encodeState, decodeState, yearIn, topOfYear, SEX_WORD, abroadFor, noLineNote, spellNote, otherSpellings, together, COUNTRIES,
   TILES, STATE_NAMES, BAND_LABELS, WITHHELD_MAX, whereRows, tileBand, extremes, fmtRatio,
 } from './names-logic.js';
@@ -73,6 +73,7 @@ async function show(names, { push = true, note = '', bad = '', over = '' } = {})
   state.names = names;
   $('q').value = names.join(', ');
   closeOpts();
+  showNear([]);
   if (!names.length) { current = []; draw(); setStatus(bad || 'Type a name to chart it.', !!bad); return; }
   let got;
   try {
@@ -103,6 +104,35 @@ async function show(names, { push = true, note = '', bad = '', over = '' } = {})
   if (series.length > MAX_SERIES) msgs.push(`Showing the first ${MAX_SERIES} lines; a name used for both sexes takes two.`);
   setStatus(msgs.join(' '), (!!missing.length || !!bad) && !current.length);
   draw();
+  const lost = got.filter((g) => !g.rec).map((g) => g.typed);
+  if (!lost.length) return;
+  // The names one typo away, from the shards a typo could have moved them out of. A second
+  // look: if a fetch fails, the page just offers nothing.
+  const offers = await Promise.all(lost.map(async (t) => {
+    const shs = await Promise.all(nearShardKeys(t).map((k) => shard(k).catch(() => null)));
+    return [t, nearNames(t, shs)];
+  }));
+  if (id !== runId) return;
+  showNear(offers.filter(([, ns]) => ns.length), got);
+}
+
+// "Did you mean" buttons for names the SSA never had; a tap swaps the guess in where the
+// typo stood and drops any other name it never had.
+function showNear(offers, got = []) {
+  const p = $('near');
+  p.replaceChildren();
+  p.hidden = !offers.length;
+  for (const [typed, ns] of offers) {
+    p.append(`Did you mean${got.filter((g) => !g.rec).length > 1 ? ` (for \u201c${typed}\u201d)` : ''}`);
+    for (const n of ns) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = n;
+      b.addEventListener('click', () => show(got.flatMap((g) => (g.rec ? [g.k] : g.typed === typed ? [n] : []))));
+      p.append(b);
+    }
+  }
+  if (offers.length) p.append('?');
 }
 
 const vals = (s) => (state.unit === 'n' ? s.counts : s.rate);
@@ -116,6 +146,9 @@ const fmtVal = (v) => (state.unit === 'n' ? fmtInt(v) : fmtRate(v));
 function draw() {
   const box = $('chart');
   box.replaceChildren();
+  // An empty 0-1 axis under "never given to five or more babies" read as a broken chart.
+  $('chartCard').hidden = !current.length;
+  if (!current.length) { $('yl').textContent = ''; drawFacts(); drawTable(); return; }
   const years = META.y1 - META.y0 + 1;
   W = Math.max(300, Math.min(900, box.clientWidth || 720));
   const narrow = W < 520;
