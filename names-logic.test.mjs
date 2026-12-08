@@ -420,11 +420,18 @@ eq('covers 1880 to 2025', [M.y0, M.y1], [1880, 2025]);
   // the key is conservative on purpose: these are different names, not spellings of one
   for (const [a, b, sex] of [['John', 'Jan', 'M'], ['Mary', 'Marie', 'F'], ['Maria', 'Mariah', 'F'], ['Joan', 'Joann', 'F'], ['Kaylee', 'Kayle', 'F'], ['Dan', 'Don', 'M'], ['Ian', 'Yan', 'M'],
     // build.py LONG_VOWEL: one consonant before the -ey says a different vowel
-    ['Casey', 'Cassie', 'F'], ['Haley', 'Hallie', 'F'], ['Willie', 'Wiley', 'M'], ['Millie', 'Miley', 'F'], ['Callie', 'Kaley', 'F'], ['Edie', 'Eddie', 'F']])
+    ['Casey', 'Cassie', 'F'], ['Haley', 'Hallie', 'F'], ['Willie', 'Wiley', 'M'], ['Millie', 'Miley', 'F'], ['Callie', 'Kaley', 'F'], ['Edie', 'Eddie', 'F'],
+    // after a, e or o a final y/i is a glide, not an -ee (2026-12-08): before, Joy's "All spellings"
+    // line added Joey, Kay's added Kai, and Elon (girls, 512) gained Ellen's 275,284
+    ['Joy', 'Joey', 'F'], ['Joy', 'Joey', 'M'], ['Kay', 'Kai', 'F'], ['Kai', 'Kay', 'M'], ['May', 'Mai', 'F'], ['Makai', 'Mckay', 'M'],
+    ['Elon', 'Ellen', 'F'], ['Elon', 'Ellen', 'M'], ['Elon', 'Elan', 'M']])
     ok(`${a} does not offer ${b}`, !sp(a, sex).includes(b) && !sp(b, sex).includes(a));
   eq('a name with no similar spelling has no list', get('Luke').vM, undefined);
   // ...while the long ones keep each other, and the short ones theirs
-  for (const [a, b, sex] of [['Casey', 'Kasey', 'F'], ['Cassie', 'Kassie', 'F'], ['Haley', 'Halie', 'F'], ['Wiley', 'Wylie', 'M'], ['Lily', 'Lilly', 'F'], ['Vicki', 'Vikki', 'F']])
+  for (const [a, b, sex] of [['Casey', 'Kasey', 'F'], ['Cassie', 'Kassie', 'F'], ['Haley', 'Halie', 'F'], ['Wiley', 'Wylie', 'M'], ['Lily', 'Lilly', 'F'], ['Vicki', 'Vikki', 'F'],
+    // ...and the glide rule keeps the spellings that are one name: oy = oi, and -ii/-ui still fold
+    ['Roy', 'Roi', 'M'], ['Troy', 'Troi', 'M'], ['Coy', 'Koy', 'M'], ['Joy', 'Joi', 'F'], ['Joey', 'Joie', 'F'], ['Zoey', 'Zoie', 'F'],
+    ['Jacquie', 'Jacqui', 'F'], ['Louie', 'Loui', 'M'], ['Huey', 'Huy', 'M'], ['Skyy', 'Skii', 'F']])
     ok(`${a} offers ${b}`, sp(a, sex).includes(b), sp(a, sex).join());
 }
 // Facts read off the SSA's own yob files (unzip -p data/names.zip yob1990.txt | grep ...).
