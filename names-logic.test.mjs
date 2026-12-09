@@ -415,6 +415,14 @@ eq('covers 1880 to 2025', [M.y0, M.y1], [1880, 2025]);
   ok('Mckayla offers Makayla', sp('Mckayla', 'F').includes('Makayla'), sp('Mckayla', 'F').join());
   ok('Mcdonald offers Macdonald', sp('Mcdonald', 'M').includes('Macdonald'), sp('Mcdonald', 'M').join());
   ok('Mkenzie (no vowel) keeps a list', sp('Mkenzie', 'F').includes('Mckenzie'), sp('Mkenzie', 'F').join());
+  // a doubled a is one long a (2026-12-09): before, Aaliyah (109,971 girls) and Aliyah (49,011) were
+  // separate groups, and Isaac never offered Issac (24,554 boys)
+  eq('Aaliyah offers Aliyah first, 49,011 girls since 1880', get('Aaliyah').vF[0], ['Aliyah', 49011]);
+  ok('Aliyah offers Aaliyah', sp('Aliyah', 'F').includes('Aaliyah'), sp('Aliyah', 'F').join());
+  eq('Isaac offers Issac first, 24,554 boys since 1880', get('Isaac').vM[0], ['Issac', 24554]);
+  eq('Aaron offers Aron first, 21,235 boys since 1880', get('Aaron').vM[0], ['Aron', 21235]);
+  ok('Anya offers Aanya', sp('Anya', 'F').includes('Aanya'), sp('Anya', 'F').join());
+  ok('Aarav offers Arav', sp('Aarav', 'M').includes('Arav'), sp('Aarav', 'M').join());
   // ...but only as a prefix: a Mc- that is not one, and an inner -mc-, are left alone
   ok('Michael (Mi-, not a Mc- prefix) gains no Mac- spelling', !sp('Michael', 'M').some((m) => /^Ma?c/.test(m)), sp('Michael', 'M').join());
   // the key is conservative on purpose: these are different names, not spellings of one
@@ -843,6 +851,11 @@ eq('yearIn rejects a non-integer year', [L.yearIn(1990.5, MM), L.yearIn(NaN, MM)
   eq('two swaps are two edits, not four', L.editDistance('ojnh', 'john'), 2);
   eq('distance to itself and to nothing', [L.editDistance('ava', 'ava'), L.editDistance('', 'ava'), L.editDistance('ava', '')], [0, 3, 3]);
   eq('a substitution is one edit', L.editDistance('mary', 'mara'), 1);
+  // A ONE-character side, which the line above does not have. editDistance seeds its table
+  // with `for (let j = 1; j <= n; j++) d[0][j] = j`; starting that loop at j = 2 leaves
+  // d[0][1] = 0 and every LONGER prefix still right, so 'ava' goes on answering 3 and only a
+  // single character separates them. `1 -> 2` survived there until 2026-12-09.
+  eq('an empty name is one edit from a one-letter name', [L.editDistance('', 'a'), L.editDistance('a', '')], [1, 1]);
   const jo = { John: r(5e6), Jon: r(3e5), Joan: r(4e5), Jonah: r(2e5), Jonhy: r(999), Joni: r(9e5) };
   eq('nearest first, then most babies; a typo is not offered itself', L.nearNames('Jonh', [jo]), ['John', 'Joni', 'Jon']);
   eq('one edit outranks two, however many babies the two has', L.nearNames('Jonha', [jo]), ['Jonah', 'John', 'Joni']);
@@ -850,12 +863,23 @@ eq('yearIn rejects a non-integer year', [L.yearIn(1990.5, MM), L.yearIn(NaN, MM)
   eq('the limit is obeyed', L.nearNames('Jonh', [jo], 1), ['John']);
   eq('a name under NEAR_MIN is never offered', L.nearNames('Jonhy', [jo, { Jonhy: r(L.NEAR_MIN - 1) }]).includes('Jonhy'), false);
   eq('a name at NEAR_MIN is offered', L.nearNames('Jonhx', [{ Jonhy: r(L.NEAR_MIN) }]), ['Jonhy']);
+  // Both lines above feed L.NEAR_MIN back in as their own input, so they MOVE WITH a mutant
+  // that changes it: at 1001, r(L.NEAR_MIN) builds a 1001-baby name, `1001 < 1001` is still
+  // false, the name is still offered and the test still passes. That is exactly why
+  // `1000 -> 1001` survived. Pin the number itself, and straddle it with literals.
+  eq('NEAR_MIN is 1000 babies since 1880', L.NEAR_MIN, 1000);
+  eq('exactly 1000 babies is offered and 999 is not',
+    [L.nearNames('Jonhx', [{ Jonhy: r(1000) }]), L.nearNames('Jonhx', [{ Jonhy: r(999) }])], [['Jonhy'], []]);
   eq('four letters reach one edit only', L.nearNames('Jxnx', [jo]), []);
   eq('five letters reach two', L.nearNames('Jxnah', [jo]), ['Jonah']);
   eq('five letters stop at two', L.nearNames('Jxnxx', [jo]), []);
   eq('a name in two shards is offered once, and a missing shard is skipped', L.nearNames('Jonh', [jo, null, jo], 9), ['John', 'Joni', 'Jon', 'Jonah']);
   eq('accents and case are folded first', L.nearNames('JÓNH', [jo], 1), ['John']);
   eq('one letter offers nothing', L.nearNames('J', [jo]), []);
+  // ...but TWO letters must still reach a neighbour. The line above passes under
+  // `s.length < 3` just as well, so the cut at 2 was only ever tested from outside it, and
+  // both `< -> <=` and `2 -> 3` survived on it.
+  eq('two letters still offer a neighbour', L.nearNames('Jo', [{ Jon: r(5000) }]), ['Jon']);
   eq('tied totals and distance fall back to A-Z', L.nearNames('Abx', [{ Abz: r(5000), Aby: r(5000), Abw: r(5000) }]), ['Abw', 'Aby', 'Abz']);
   eq('shards a first-letters typo could hide in', L.nearShardKeys('Jhon'), ['jh', 'hj', 'jo', 'ho']);
   eq('repeats are fetched once', L.nearShardKeys('Emmma'), ['em', 'me', 'mm']);
