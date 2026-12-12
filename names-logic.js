@@ -26,11 +26,35 @@ export const cleanName = (s) => dropAside(s).normalize('NFD')
 export function accentNote(q) {
   const pairs = [];
   for (const part of String(q ?? '').split(/[,;\n]/)) {
-    const raw = dropAside(part).replace(/[^\p{L}\p{M}]/gu, '').normalize('NFC'), n = cleanName(part);
+    const w = wordParts(part).values().next().value?.raw.split(' ')[0] ?? part; // a full name is charted by its first word
+    const raw = dropAside(w).replace(/[^\p{L}\p{M}]/gu, '').normalize('NFC'), n = cleanName(w);
     if (n.length >= 2 && raw !== n) pairs.push(`${raw} is counted as ${n}`);
   }
   return pairs.length ? `SSA spells names without accents: ${pairs.slice(0, MAX_SERIES).join(', ')}.` : '';
 }
+
+// A full name typed as one ("John Smith") was glued to "JohnSmith" and reported never given,
+// with no suggestion: the SSA counts first names only. Each part of two or more words maps
+// its glued form (lower case, as parseNames would chart it) to what was typed and its first
+// word, so the page can fall back to that word when the glued form is no name. "Mary Kate"
+// keeps its glued form when the SSA has one (Marykate), but says so.
+export function wordParts(q) {
+  const m = new Map();
+  for (const part of String(q ?? '').split(/[,;\n]/)) {
+    const raw = dropAside(part).trim().replace(/\s+/g, ' ');
+    const words = raw.split(' ').filter((w) => cleanName(w).length);
+    if (words.length < 2 || cleanName(words[0]).length < 2) continue;
+    const key = cleanName(raw).toLowerCase();
+    if (!m.has(key)) m.set(key, { raw: words.join(' '), first: cleanName(words[0]) });
+  }
+  return m;
+}
+// [["John Smith", "John"]] -> 'The SSA counts first names only: “John Smith” is charted as John.'
+export const firstNameNote = (pairs) => (pairs.length ? `The SSA counts first names only: ${pairs.slice(0, MAX_SERIES)
+  .map(([raw, n]) => `\u201c${raw}\u201d is charted as ${n}`).join(', ')}.` : '');
+// [["Mary Kate", "Marykate"]] -> 'The SSA writes a name as one word: “Mary Kate” is counted as Marykate.'
+export const oneWordNote = (pairs) => (pairs.length ? `The SSA writes a name as one word: ${pairs.slice(0, MAX_SERIES)
+  .map(([raw, n]) => `\u201c${raw}\u201d is counted as ${n}`).join(', ')}.` : '');
 
 // parseNames drops what it cannot use without a word, so 李 and 😀 (no A-Z letter at all)
 // and "J" (one letter, below the two a shard key needs) used to leave the page blank with

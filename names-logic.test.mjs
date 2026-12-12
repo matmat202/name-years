@@ -24,6 +24,20 @@ eq('a part that is only an aside is no name', L.parseNames('(hello)'), []);
 eq('the aside goes before the accent note too', L.accentNote('Zo\u00eb (my daughter)'),
   'SSA spells names without accents: Zo\u00eb is counted as Zoe.');
 eq('an aside around nothing still leaves the letters round it', L.cleanName('a{b}c'), 'ac');
+// A full name ("John Smith") was glued to "JohnSmith" and reported never given, no suggestion.
+const wp = (q) => [...L.wordParts(q)];
+eq('a full name maps its glued form to its first word', wp('John Smith'), [['johnsmith', { raw: 'John Smith', first: 'John' }]]);
+eq('one word, or a one-letter first word, gives nothing', wp('Liam, J Smith, Mary-Kate'), []);
+eq('spaces collapse, the aside goes, the first wins', wp(' Mary   Kate (twin) , mary kate'), [['marykate', { raw: 'Mary Kate', first: 'Mary' }]]);
+eq('a word with no A-Z letter is no word', wp('\u674e Smith, Sarah Jane Parker'), [['sarahjaneparker', { raw: 'Sarah Jane Parker', first: 'Sarah' }]]);
+eq('an accented full name folds its first word', wp('Jos\u00e9 Garc\u00eda')[0][1].first, 'Jose');
+eq('the accent note names the first word, not the glued name', L.accentNote('Jos\u00e9 Garc\u00eda, Zo\u00eb'),
+  'SSA spells names without accents: Jos\u00e9 is counted as Jose, Zo\u00eb is counted as Zoe.');
+eq('the first-name note', [L.firstNameNote([['John Smith', 'John'], ['Ana Ruiz', 'Ana']]), L.firstNameNote([])],
+  ['The SSA counts first names only: \u201cJohn Smith\u201d is charted as John, \u201cAna Ruiz\u201d is charted as Ana.', '']);
+eq('the one-word note', [L.oneWordNote([['Mary Kate', 'Marykate']]), L.oneWordNote([])],
+  ['The SSA writes a name as one word: \u201cMary Kate\u201d is counted as Marykate.', '']);
+eq('the notes name at most four', L.firstNameNote([1, 2, 3, 4, 5].map((i) => [`A${i} B`, `A${i}`])).match(/charted/g).length, 4);
 // Input the SSA could never hold used to vanish with no word said.
 eq('a name with no A-Z letter says so', L.spellingNote('\u674e'),
   '\u201c\u674e\u201d: the SSA lists names in A\u2013Z letters only.');

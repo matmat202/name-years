@@ -1,5 +1,5 @@
 import {
-  MAX_SERIES, shardKey, cleanName, accentNote, spellingNote, overflowNote, parseNames, lookup, prefixMatches, nearShardKeys, nearNames, totalOf, seriesFor, seriesLabel, chartLabel,
+  MAX_SERIES, shardKey, cleanName, accentNote, spellingNote, overflowNote, parseNames, wordParts, firstNameNote, oneWordNote, lookup, prefixMatches, nearShardKeys, nearNames, totalOf, seriesFor, seriesLabel, chartLabel,
   peak, medianYear, living, fmtAbout, niceTicks, fmtInt, fmtRate, rankLabel, stackLabels, tipSpot, encodeState, decodeState, yearIn, topOfYear, SEX_WORD, abroadFor, noLineNote, spellNote, otherSpellings, together, COUNTRIES,
   TILES, STATE_NAMES, BAND_LABELS, WITHHELD_MAX, whereRows, tileBand, extremes, fmtRatio,
 } from './names-logic.js';
@@ -68,7 +68,16 @@ async function withSpellings(list) {
   }));
 }
 
-async function show(names, { push = true, note = '', bad = '', over = '' } = {}) {
+// One typed name's records: the shard's spelling (k), the record, and the state and abroad counts.
+async function load(n) {
+  const [sh, ss, ...as] = await Promise.all([shard(n), stateShard(n), ...COUNTRIES.map((c) => abroadShard(n, c))]);
+  const k = lookup(sh, n);
+  return { typed: n, k, rec: k && sh[k], where: ss === undefined ? undefined : (k && ss?.[k]) || {},
+    ab: Object.fromEntries(COUNTRIES.map((c, i) => [c, as[i] === undefined ? undefined : (k && as[i]?.[k]) || {}])) };
+}
+
+// words: wordParts() of what was typed, so "John Smith" (no name glued) falls back to John.
+async function show(names, { push = true, note = '', bad = '', over = '', words = new Map() } = {}) {
   const id = ++runId;
   state.names = names;
   $('q').value = names.join(', ');
@@ -78,16 +87,18 @@ async function show(names, { push = true, note = '', bad = '', over = '' } = {})
   let got;
   try {
     got = await Promise.all(names.map(async (n) => {
-      const [sh, ss, ...as] = await Promise.all([shard(n), stateShard(n), ...COUNTRIES.map((c) => abroadShard(n, c))]);
-      const k = lookup(sh, n);
-      return { typed: n, k, rec: k && sh[k], where: ss === undefined ? undefined : (k && ss?.[k]) || {},
-        ab: Object.fromEntries(COUNTRIES.map((c, i) => [c, as[i] === undefined ? undefined : (k && as[i]?.[k]) || {}])) };
+      const g = await load(n), w = words.get(n.toLowerCase());
+      if (!w) return g;
+      if (g.rec) return { ...g, glued: w.raw };
+      const f = await load(w.first); // the glued form is no name: chart the first word, if it is one
+      return f.rec ? { ...f, first: w.raw } : { ...g, typed: w.first, asTyped: w.raw };
     }));
   }
   catch { if (id === runId) setStatus('Could not load the names. Try reloading.', true); return; }
   if (id !== runId) return; // a newer search started meanwhile
-  const found = got.filter((g) => g.rec);
-  const missing = got.filter((g) => !g.rec).map((g) => `“${g.typed}”`);
+  const seen = new Set(); // "John Smith, John" is one name
+  const found = got.filter((g) => g.rec && !seen.has(g.k) && seen.add(g.k));
+  const missing = got.filter((g) => !g.rec).map((g) => `“${g.asTyped ?? g.typed}”`);
   const series = found.flatMap((g) => seriesFor(g.k, g.rec, META)
     .map((s) => ({ ...s, where: g.where === undefined ? undefined : whereRows(g.where[s.sex], META.where.states),
       cover: g.where?.[s.sex]?.length === 1 ? g.where[s.sex][0] : null,
@@ -98,6 +109,10 @@ async function show(names, { push = true, note = '', bad = '', over = '' } = {})
   if (push) history.replaceState(null, '', location.pathname + encodeState(state));
   if (state.cmp === 'sp') { await withSpellings(current); if (id !== runId) return; }
   const msgs = note ? [note] : [];
+  const firsts = firstNameNote(found.filter((g) => g.first).map((g) => [g.first, g.k]));
+  const glued = oneWordNote(found.filter((g) => g.glued).map((g) => [g.glued, g.k]));
+  if (firsts) msgs.push(firsts);
+  if (glued) msgs.push(glued);
   if (bad) msgs.push(bad);
   if (over) msgs.push(over);
   if (missing.length) msgs.push(`${missing.join(', ')}: never given to five or more US babies of either sex in a year.`);
@@ -611,7 +626,7 @@ async function main() {
     $('chart').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   $('form').addEventListener('submit', (e) => { e.preventDefault();
-    show(parseNames(q.value), { note: accentNote(q.value), bad: spellingNote(q.value), over: overflowNote(q.value) }); });
+    show(parseNames(q.value), { note: accentNote(q.value), bad: spellingNote(q.value), over: overflowNote(q.value), words: wordParts(q.value) }); });
   let lastW = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; draw(); } });
   const s = decodeState(location.search);
@@ -621,7 +636,7 @@ async function main() {
   setCmp(s.cmp);
   for (const o of $('units').querySelectorAll('button')) o.setAttribute('aria-pressed', String(o.dataset.u === s.unit));
   await show(s.names.length ? s.names : [META.top.F[0], META.top.M[0]], { push: s.names.length > 0 || !!s.cmp || !!state.year,
-    note: accentNote(urlQ), bad: spellingNote(urlQ), over: overflowNote(urlQ) });
+    note: accentNote(urlQ), bad: spellingNote(urlQ), over: overflowNote(urlQ), words: wordParts(urlQ) });
 }
 
 main();
