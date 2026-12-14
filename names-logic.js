@@ -33,6 +33,38 @@ export function accentNote(q) {
   return pairs.length ? `SSA spells names without accents: ${pairs.slice(0, MAX_SERIES).join(', ')}.` : '';
 }
 
+// The SSA files every name with one capital and no punctuation (McKenzie as Mckenzie, LaToya
+// as Latoya, D'Andre as Dandre), and the page used to rewrite what was typed into that casing
+// in the box, the chart, the card and the link. The count is the same either way (the SSA
+// keeps no case), so a typed name that is the same letters is shown as typed. Returns the
+// form to show, or null when the SSA's own casing says the same (olivia, OLIVIA, Olivia).
+// Not kept: shouting (JOHN, JoHN: two capitals together), a trailing capital, accents (the
+// SSA's letters are the name: Zoë stays Zoe, which accentNote explains).
+export function typedForm(word) {
+  const w = dropAside(word).trim().normalize('NFD').replace(/[æÆœŒßøØłŁđĐðÐþÞ]/g, (c) => LIGATURES[c])
+    .replace(/[\u2018\u2019\u02BC`\u00B4]/g, "'").replace(/[^A-Za-z'-]/g, '')
+    .replace(/(['-])['-]+/g, '$1').replace(/^['-]+|['-]+$/g, '');
+  const letters = w.replace(/['-]/g, '');
+  if (letters.length < 2 || /[A-Z]{2}/.test(w) || /[A-Z]$/.test(w)) return null;
+  const form = w[0].toUpperCase() + w.slice(1);
+  return form === letters[0].toUpperCase() + letters.slice(1).toLowerCase() ? null : form;
+}
+// Each part's charted word (lower case, as lookup sees it) -> typedForm of it, null included,
+// so typing "Latoya" after "LaToya" clears the kept form. A full name keys its first word.
+export function typedForms(q) {
+  const m = new Map();
+  for (const part of String(q ?? '').split(/[,;\n]/)) {
+    const w = dropAside(part).trim().split(/\s+/).find((x) => cleanName(x).length);
+    if (w && cleanName(w).length >= 2) m.set(cleanName(w).toLowerCase(), typedForm(w));
+  }
+  return m;
+}
+// The name to show for the SSA's spelling k: the typed form if it is k's letters, else k.
+export function shownName(forms, k) {
+  const f = forms?.get(String(k).toLowerCase());
+  return f && cleanName(f).toLowerCase() === String(k).toLowerCase() ? f : k;
+}
+
 // A full name typed as one ("John Smith") was glued to "JohnSmith" and reported never given,
 // with no suggestion: the SSA counts first names only. Each part of two or more words maps
 // its glued form (lower case, as parseNames would chart it) to what was typed and its first
@@ -237,7 +269,8 @@ export function seriesFor(name, rec, meta) {
       rank: rec['r' + s.sex] || [0, 0, 0], spell: rec['v' + s.sex] || [], both: per.every((p) => p.total > 0 && p.total >= MIN_SEX_SHARE * all) }));
 }
 
-export const seriesLabel = (s) => (s.both ? `${s.name} (${SEX_WORD[s.sex]})` : s.name);
+const nm = (s) => s.show || s.name; // the typed form when kept (typedForm), else the SSA's
+export const seriesLabel = (s) => (s.both ? `${nm(s)} (${SEX_WORD[s.sex]})` : nm(s));
 
 // The chart's end-of-line label, at most `cap` characters. Cutting the tail of "Jordan (boys)"
 // left "Jordan (bo…" and "Jordan (gi…", the one part that told the two lines apart, so a label
@@ -247,10 +280,10 @@ const SEX_SIGN = { F: '\u2640\uFE0E', M: '\u2642\uFE0E' };
 const width = (t) => [...t.replace(/\uFE0E/g, '')].length;
 export function chartLabel(s, cap, tag = '', shortTag = tag) {
   const sex = s.both ? ' ' + SEX_SIGN[s.sex] : '';
-  const fits = [seriesLabel(s) + tag, s.name + sex + tag, s.name + sex + shortTag].find((t) => width(t) <= cap);
+  const fits = [seriesLabel(s) + tag, nm(s) + sex + tag, nm(s) + sex + shortTag].find((t) => width(t) <= cap);
   if (fits) return fits;
   const tail = sex + shortTag;
-  return [...s.name].slice(0, Math.max(1, cap - width(tail) - 1)).join('') + '…' + tail;
+  return [...nm(s)].slice(0, Math.max(1, cap - width(tail) - 1)).join('') + '…' + tail;
 }
 
 // End labels, at least `gap` apart and inside [lo, hi], each as near its line's end as the

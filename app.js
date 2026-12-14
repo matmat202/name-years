@@ -1,5 +1,5 @@
 import {
-  MAX_SERIES, shardKey, cleanName, accentNote, spellingNote, overflowNote, parseNames, wordParts, firstNameNote, oneWordNote, lookup, prefixMatches, nearShardKeys, nearNames, totalOf, seriesFor, seriesLabel, chartLabel,
+  MAX_SERIES, shardKey, cleanName, accentNote, spellingNote, overflowNote, parseNames, wordParts, typedForms, shownName, firstNameNote, oneWordNote, lookup, prefixMatches, nearShardKeys, nearNames, totalOf, seriesFor, seriesLabel, chartLabel,
   peak, medianYear, living, fmtAbout, niceTicks, fmtInt, fmtRate, rankLabel, stackLabels, tipSpot, encodeState, decodeState, yearIn, topOfYear, SEX_WORD, abroadFor, noLineNote, spellNote, otherSpellings, together, COUNTRIES,
   TILES, STATE_NAMES, BAND_LABELS, WITHHELD_MAX, whereRows, tileBand, extremes, fmtRatio,
 } from './names-logic.js';
@@ -77,10 +77,16 @@ async function load(n) {
 }
 
 // words: wordParts() of what was typed, so "John Smith" (no name glued) falls back to John.
-async function show(names, { push = true, note = '', bad = '', over = '', words = new Map() } = {}) {
+// forms: typedForms() of what was typed, kept across later taps (a chip, a year) so a typed
+// LaToya stays LaToya; disp() is what the box, chart, cards and link show for an SSA name.
+const forms = new Map();
+const disp = (k) => shownName(forms, k);
+const here = () => location.pathname + encodeState({ ...state, names: state.names.map(disp) }); // every link keeps the typed forms
+async function show(names, { push = true, note = '', bad = '', over = '', words = new Map(), typed = new Map() } = {}) {
   const id = ++runId;
+  for (const [k, f] of typed) { if (f) forms.set(k, f); else forms.delete(k); }
   state.names = names;
-  $('q').value = names.join(', ');
+  $('q').value = names.map(disp).join(', ');
   closeOpts();
   showNear([]);
   if (!names.length) { current = []; draw(); setStatus(bad || 'Type a name to chart it.', !!bad); return; }
@@ -101,12 +107,12 @@ async function show(names, { push = true, note = '', bad = '', over = '', words 
   const missing = got.filter((g) => !g.rec).map((g) => `“${g.asTyped ?? g.typed}”`);
   const series = found.flatMap((g) => seriesFor(g.k, g.rec, META)
     .map((s) => ({ ...s, where: g.where === undefined ? undefined : whereRows(g.where[s.sex], META.where.states),
-      cover: g.where?.[s.sex]?.length === 1 ? g.where[s.sex][0] : null,
+      cover: g.where?.[s.sex]?.length === 1 ? g.where[s.sex][0] : null, show: disp(g.k),
       ab: Object.fromEntries(COUNTRIES.map((c) => [c, g.ab[c] === undefined ? undefined : abroadFor(g.ab[c], s.sex, META, c)])) })));
   current = series.slice(0, MAX_SERIES).map((s, i) => ({ ...s, slot: i }));
   state.names = found.map((g) => g.k);
-  $('q').value = state.names.join(', ');
-  if (push) history.replaceState(null, '', location.pathname + encodeState(state));
+  $('q').value = state.names.map(disp).join(', ');
+  if (push) history.replaceState(null, '', here());
   if (state.cmp === 'sp') { await withSpellings(current); if (id !== runId) return; }
   const msgs = note ? [note] : [];
   const firsts = firstNameNote(found.filter((g) => g.first).map((g) => [g.first, g.k]));
@@ -513,7 +519,7 @@ async function drawYear(y) {
   state.year = y;
   $('yr').value = String(y);
   for (const b of document.querySelectorAll('#yrs .step')) b.disabled = !yearIn(y + +b.dataset.d, META);
-  history.replaceState(null, '', location.pathname + encodeState(state));
+  history.replaceState(null, '', here());
   let T;
   try { T = await loadYears(); }
   catch { $('yrnote').textContent = 'Could not load the years. Try reloading.'; return; }
@@ -544,7 +550,7 @@ function setupYears(open) {
   for (const b of document.querySelectorAll('#yrs .step')) b.addEventListener('click', () => { const y = yearIn(state.year + +b.dataset.d, META); if (y) drawYear(y); });
   $('yrs').addEventListener('toggle', () => {
     if ($('yrs').open) drawYear(state.year || META.y1);
-    else { state.year = null; history.replaceState(null, '', location.pathname + encodeState(state)); }
+    else { state.year = null; history.replaceState(null, '', here()); }
   });
   $('yrs').addEventListener('click', async (e) => {
     const name = e.target.closest('button[data-name]')?.dataset.name;
@@ -585,7 +591,7 @@ async function main() {
     b.addEventListener('click', () => {
       state.unit = b.dataset.u;
       for (const o of $('units').querySelectorAll('button')) o.setAttribute('aria-pressed', String(o === b));
-      history.replaceState(null, '', location.pathname + encodeState(state));
+      history.replaceState(null, '', here());
       draw();
     });
   }
@@ -594,7 +600,7 @@ async function main() {
   for (const b of cmpBtns()) {
     b.addEventListener('click', async () => {
       setCmp(state.cmp === b.dataset.c ? '' : b.dataset.c); // pressing the chosen one again turns it off
-      history.replaceState(null, '', location.pathname + encodeState(state));
+      history.replaceState(null, '', here());
       if (state.cmp === 'sp') {
         const id = runId;
         await withSpellings(current);
@@ -626,7 +632,7 @@ async function main() {
     $('chart').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   $('form').addEventListener('submit', (e) => { e.preventDefault();
-    show(parseNames(q.value), { note: accentNote(q.value), bad: spellingNote(q.value), over: overflowNote(q.value), words: wordParts(q.value) }); });
+    show(parseNames(q.value), { note: accentNote(q.value), bad: spellingNote(q.value), over: overflowNote(q.value), words: wordParts(q.value), typed: typedForms(q.value) }); });
   let lastW = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; draw(); } });
   const s = decodeState(location.search);
@@ -636,7 +642,7 @@ async function main() {
   setCmp(s.cmp);
   for (const o of $('units').querySelectorAll('button')) o.setAttribute('aria-pressed', String(o.dataset.u === s.unit));
   await show(s.names.length ? s.names : [META.top.F[0], META.top.M[0]], { push: s.names.length > 0 || !!s.cmp || !!state.year,
-    note: accentNote(urlQ), bad: spellingNote(urlQ), over: overflowNote(urlQ), words: wordParts(urlQ) });
+    note: accentNote(urlQ), bad: spellingNote(urlQ), over: overflowNote(urlQ), words: wordParts(urlQ), typed: typedForms(urlQ) });
 }
 
 main();

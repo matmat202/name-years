@@ -38,6 +38,25 @@ eq('the first-name note', [L.firstNameNote([['John Smith', 'John'], ['Ana Ruiz',
 eq('the one-word note', [L.oneWordNote([['Mary Kate', 'Marykate']]), L.oneWordNote([])],
   ['The SSA writes a name as one word: \u201cMary Kate\u201d is counted as Marykate.', '']);
 eq('the notes name at most four', L.firstNameNote([1, 2, 3, 4, 5].map((i) => [`A${i} B`, `A${i}`])).match(/charted/g).length, 4);
+// A typed LaToya was rewritten to the SSA's casing (Latoya) in the box, chart, cards and link.
+const tf = (w) => L.typedForm(w);
+eq('inner capitals and punctuation are kept as typed', ['LaToya', 'McKenzie', "D'Andre", 'DeShawn', 'JoAnn', 'Mary-Kate'].map(tf),
+  ['LaToya', 'McKenzie', "D'Andre", 'DeShawn', 'JoAnn', 'Mary-Kate']);
+eq('plain casing keeps nothing, so the SSA spelling shows', ['olivia', 'OLIVIA', 'Olivia', 'oLIVIA', 'JoHN', 'JohN', 'J', 'OLivia', 'McKENzie'].map(tf),
+  [null, null, null, null, null, null, null, null, null]);
+eq('a curly apostrophe is one straight one; a lower first letter is raised; ends are trimmed',
+  ['D\u2019Andre', 'mcKenzie', "'O''Brien-", 'o\u2019brien'].map(tf), ["D'Andre", 'McKenzie', "O'Brien", "O'brien"]);
+eq('an accent is folded, an aside dropped', [tf('Ren\u00e9e'), tf('Zo\u00eb'), tf('DeShawn (my son)'), tf('Jos\u00e9Luis')], [null, null, 'DeShawn', 'JoseLuis']);
+const tfs = (q) => [...L.typedForms(q)];
+eq('typedForms keys the charted word, a full name its first, null included',
+  tfs("LaToya, liam, D'Andre Jones, (x), J"), [['latoya', 'LaToya'], ['liam', null], ['dandre', "D'Andre"]]);
+const sm = new Map([['latoya', 'LaToya'], ['dandre', "D'Andre"], ['liam', null]]);
+eq('shownName shows the typed form only for the same letters', ['Latoya', 'Dandre', 'Liam', 'Mckenzie'].map((k) => L.shownName(sm, k)),
+  ['LaToya', "D'Andre", 'Liam', 'Mckenzie']);
+eq('a kept form of other letters is never shown', L.shownName(new Map([['latoya', 'LaTonya']]), 'Latoya'), 'Latoya');
+eq('labels use the typed form', [L.seriesLabel({ name: 'Latoya', show: 'LaToya', sex: 'F', both: true }),
+  L.chartLabel({ name: 'Mckenzie', show: 'McKenzie', sex: 'F', both: false }, 11),
+  L.chartLabel({ name: 'Mckenzie', show: 'McKenzie', sex: 'F', both: true }, 6)], ['LaToya (girls)', 'McKenzie', 'McK\u2026 \u2640\uFE0E']);
 // Input the SSA could never hold used to vanish with no word said.
 eq('a name with no A-Z letter says so', L.spellingNote('\u674e'),
   '\u201c\u674e\u201d: the SSA lists names in A\u2013Z letters only.');
@@ -911,5 +930,12 @@ eq('yearIn rejects a non-integer year', [L.yearIn(1990.5, MM), L.yearIn(NaN, MM)
   eq('nonsense offers nothing', near('Qwzx'), []);
 }
 
+{
+  // The kept forms name real SSA records, whose counts the card then shows (off the yob files).
+  const shownOf = (q) => { const m = L.typedForms(q); return L.parseNames(q).map((n) => { const k = L.lookup(S[L.shardKey(n)], n); return [k, L.shownName(m, k)]; }); };
+  eq('typed LaToya, McKenzie, D\'Andre chart the SSA records and show as typed', shownOf("LaToya, McKenzie, D'Andre"),
+    [['Latoya', 'LaToya'], ['Mckenzie', 'McKenzie'], ['Dandre', "D'Andre"]]);
+  eq('Mckenzie 2025 off the yob file', L.yearly(get('McKenzie').F, M.y0, M.y1)[2025 - M.y0], 517);
+}
 console.log(`${fail ? 'FAILED' : 'ok'}: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
