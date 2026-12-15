@@ -45,8 +45,11 @@ export function typedForm(word) {
     .replace(/[\u2018\u2019\u02BC`\u00B4]/g, "'").replace(/[^A-Za-z'-]/g, '')
     .replace(/(['-])['-]+/g, '$1').replace(/^['-]+|['-]+$/g, '');
   const letters = w.replace(/['-]/g, '');
-  if (letters.length < 2 || /[A-Z]{2}/.test(w) || /[A-Z]$/.test(w)) return null;
+  if (letters.length < 2 || /[A-Z]$/.test(w)) return null;
   const form = w[0].toUpperCase() + w.slice(1);
+  // Two capitals together are checked AFTER the first letter is raised: "jOhn" becomes "JOhn",
+  // the very shouting this rejects (land-review, 2026-12-15).
+  if (/[A-Z]{2}/.test(form)) return null;
   return form === letters[0].toUpperCase() + letters.slice(1).toLowerCase() ? null : form;
 }
 // Each part's charted word (lower case, as lookup sees it) -> typedForm of it, null included,

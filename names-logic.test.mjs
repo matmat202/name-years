@@ -937,5 +937,6 @@ eq('yearIn rejects a non-integer year', [L.yearIn(1990.5, MM), L.yearIn(NaN, MM)
     [['Latoya', 'LaToya'], ['Mckenzie', 'McKenzie'], ['Dandre', "D'Andre"]]);
   eq('Mckenzie 2025 off the yob file', L.yearly(get('McKenzie').F, M.y0, M.y1)[2025 - M.y0], 517);
 }
+eq('typedForm: raising the first letter cannot create the shouting it rejects', [L.typedForm('jOhn'), L.typedForm('mcKenzie')], [null, 'McKenzie']);
 console.log(`${fail ? 'FAILED' : 'ok'}: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
