@@ -938,5 +938,48 @@ eq('yearIn rejects a non-integer year', [L.yearIn(1990.5, MM), L.yearIn(NaN, MM)
   eq('Mckenzie 2025 off the yob file', L.yearly(get('McKenzie').F, M.y0, M.y1)[2025 - M.y0], 517);
 }
 eq('typedForm: raising the first letter cannot create the shouting it rejects', [L.typedForm('jOhn'), L.typedForm('mcKenzie')], [null, 'McKenzie']);
+// --- the /g, the boundary and the rounding (mutwatch, 2026-12-16) ---------------------
+// 25 mutants survived this suite. Eight are equivalent, measured rather than argued, by
+// test/equiv-brute.test.mjs -- which asserts that verdict per mutant and carries KILLABLE
+// rows as positive controls (NOTES.md 2026-12-16). The nineteen below are NOT equivalent,
+// and each line here is the input that separates one of them. Most are a REGEX /g: one well-formed
+// occurrence never sees it, so every case has TWO occurrences and the second is not final.
+{
+  const VS = '\uFE0E';
+  // dropAside: a /g (two asides in one query) and the `*` that lets an EMPTY aside match.
+  eq('both asides go, not just the first', L.cleanName('Zoe (a) Liam (b)'), 'ZoeLiam');
+  eq('an aside with nothing in it is still an aside', L.dropAside('Zoe ()'), 'Zoe  ');
+  // cleanName and typedForm each fold the ligature table with a /g: two table letters.
+  eq('every ligature folds, not just the first', L.cleanName('Bj\u00f8rn\u00f8'), 'Bjorno');
+  eq('typedForm folds every ligature too', L.typedForm('bj\u00d8rn\u00f8a'), 'BjOrnoa');
+  // typedForm's two other /g passes: the curly-apostrophe fold and the A-Z filter. A
+  // LEADING curly mark is what separates the fold (folded it becomes an apostrophe the
+  // end-trim strips; unfolded the filter drops it and the second mark never folds).
+  eq('every curly apostrophe folds', L.typedForm('\u2019a\u2019a'), "A'a");
+  eq('every dropped character is dropped', L.typedForm("\u00e9'\u00e9"), "E'e");
+  eq('every run of repeated punctuation is squeezed', L.typedForm("o''b--c"), "O'b-c");
+  // the `letters.length < 2` cut. Punctuation is not a letter, so "o'o" is EXACTLY two --
+  // and a bare two-letter word ("Jo") returns null wherever the cut sits, so it judges
+  // nothing. This is the only shape that tells `< 2` from `<= 2` and from `< 3`.
+  eq('two letters either side of punctuation is a name', [L.typedForm("o'o"), L.typedForm('d-a')], ["O'o", 'D-a']);
+  eq('typedForms keeps that two-letter form too', [...L.typedForms("o'o")], [['oo', "O'o"]]);
+  // wordParts: the /\s+/g needs a SECOND run of space, and it must MIX characters -- a
+  // lone tab collapses either way, but a tab+space run survives into the stored raw.
+  eq('every run of space collapses in the stored name', [...L.wordParts('Jo aa\t Smith')],
+    [['joaasmith', { raw: 'Jo aa Smith', first: 'Jo' }]]);
+  // its `cleanName(words[0]).length < 2` cut: the suite had a ONE-letter first word
+  // ("J Smith"), which is skipped however the cut moves. A TWO-letter one is kept.
+  eq('a two-letter first word is still a first name', [...L.wordParts('Jo Smith')],
+    [['josmith', { raw: 'Jo Smith', first: 'Jo' }]]);
+  // chartLabel's width() strips U+FE0E with a /g; it takes no width, so a tail carrying
+  // TWO of them must still leave the same room for the name as a tail carrying none.
+  eq('a two-mark tail takes no width when the label is cut',
+    L.chartLabel({ name: 'Olivia', sex: 'F', both: false }, 3, '', VS + VS), 'Ol\u2026' + VS + VS);
+  // fmtInt rounds; it does not floor.
+  eq('fmtInt rounds a half up', [L.fmtInt(1.5), L.fmtInt(2.5)], ['2', '3']);
+  // encodeState un-escapes %2C with a /g: THREE names leave a second comma to un-escape.
+  eq('every comma in the link stays a comma', L.encodeState({ names: ['Olivia', 'Emma', 'Liam'] }),
+    '?n=Olivia,Emma,Liam');
+}
 console.log(`${fail ? 'FAILED' : 'ok'}: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
